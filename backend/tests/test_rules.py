@@ -107,3 +107,10 @@ def test_report_totals_add_up():
     r = report(s)
     assert r["monthly_total"] == pytest.approx(sum(x["monthly_cost"] for x in r["inventory"]), abs=0.02)
     assert r["monthly_waste"] == pytest.approx(r["monthly_total"], abs=0.02)   # all three are waste
+
+
+def test_every_finding_has_a_plain_recommendation_with_rupees():
+    s = scan(disk("v-spare", gb=50), server("i-idle"), metrics={"i-idle": week_of_cpu(0.5, 2)})
+    for f in find_waste(s)[0]:
+        assert f.recommendation.startswith(("Disk v-spare in ap-south-1", "Server i-idle in ap-south-1"))
+        assert "Estimated saving: ₹" in f.recommendation and f"${f.monthly_cost:.2f}" in f.recommendation

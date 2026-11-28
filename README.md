@@ -27,6 +27,11 @@ All prices come from the official AWS Price List (17 regions), downloaded by `sc
 | Idle server | CPU under 3% in 95% of hours, over 7 days | stop |
 | Oversized server | CPU under 35% even at its busiest, over 7 days | shown, change type in AWS console |
 
+Each problem comes with one plain recommendation, for example: *"IP address 13.234.10.5 in
+ap-south-1 is not attached to anything. Release it. Estimated saving: ₹347 a month ($3.65)."*
+Amounts are shown in rupees and dollars. AWS bills in dollars; the rupee rate is set in
+`backend/app/prices.py` (`USD_TO_INR`), so update it to the day's rate before a demo.
+
 The scan itself only reads (describe / get / list calls). Changes happen only in `app/fixes.py`,
 only after you click a button and confirm, and only for something the latest scan flagged.
 

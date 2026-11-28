@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from './api.js'
+import { api, setRate } from './api.js'
 import ConnectDialog from './ConnectDialog.jsx'
 import Account from './pages/Account.jsx'
 import Checker from './pages/Checker.jsx'
@@ -12,7 +12,7 @@ export default function App() {
   const [error, setError] = useState(null)
 
   function loadInfo() {
-    return api.info().then(setInfo).catch(() => setError('Cannot reach the backend. Start it with: python -m uvicorn app.main:app'))
+    return api.info().then((i) => { setRate(i.usd_to_inr); setInfo(i) }).catch(() => setError('Cannot reach the backend. Start it with: python -m uvicorn app.main:app'))
   }
 
   useEffect(() => {
@@ -41,6 +41,7 @@ export default function App() {
           <Account status={status} scans={info.scans} onConnect={() => setShowConnect(true)} onScanned={loadInfo} />
         )}
         {info && page === 'checker' && <Checker regions={info.regions} />}
+        {info && <p className="muted small">Rupee amounts use $1 = ₹{info.usd_to_inr} ({info.usd_to_inr_date}). AWS itself bills in dollars.</p>}
       </main>
 
       {showConnect && <ConnectDialog onClose={() => setShowConnect(false)} onConnected={setStatus} />}

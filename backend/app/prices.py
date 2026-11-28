@@ -7,6 +7,11 @@ from pathlib import Path
 PRICE_DIR = Path(__file__).resolve().parents[1] / "data" / "prices"
 HOURS_PER_MONTH = 730    # AWS uses 730 hours for a month (365 x 24 / 12)
 
+# AWS bills in US dollars. We also show rupees using this rate.
+# Update it to the day's rate before a demo (for example from your bank or wise.com).
+USD_TO_INR = 95.0
+USD_TO_INR_DATE = "November 2026"
+
 
 class Prices:
     def __init__(self, data):

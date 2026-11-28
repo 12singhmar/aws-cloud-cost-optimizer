@@ -28,7 +28,7 @@ from app import aws
 from app.estimate import Setup, check
 from app.fixes import run_fix
 from app.models import Scan
-from app.prices import available_regions, load_prices
+from app.prices import USD_TO_INR, USD_TO_INR_DATE, available_regions, load_prices
 from app.rules import find_waste, report
 
 SCAN_DIR = Path(__file__).resolve().parents[1] / "data" / "scans"
@@ -65,7 +65,8 @@ def saved_scans():
 
 @app.get("/api/info")
 def info():
-    return {"regions": available_regions(), "scans": saved_scans(), "test_mode": aws.is_fake_aws()}
+    return {"regions": available_regions(), "scans": saved_scans(), "test_mode": aws.is_fake_aws(),
+            "usd_to_inr": USD_TO_INR, "usd_to_inr_date": USD_TO_INR_DATE}
 
 
 @app.get("/api/instance-types/{region}")

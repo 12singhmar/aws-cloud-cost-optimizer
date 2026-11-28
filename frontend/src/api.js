@@ -23,8 +23,16 @@ export const api = {
   fix: (scanId, resourceId, action) => post('/fix', { scan_id: scanId, resource_id: resourceId, action }),
 }
 
+// AWS prices are in dollars. The backend sends the dollar-to-rupee rate; we show both.
+let usdToInr = 95
+
+export function setRate(rate) {
+  usdToInr = rate
+}
+
 export function money(v) {
-  return '$' + Number(v).toFixed(2)
+  const rupees = Math.round(Number(v) * usdToInr).toLocaleString('en-IN')
+  return `₹${rupees} ($${Number(v).toFixed(2)})`
 }
 
 export const KIND_NAMES = {

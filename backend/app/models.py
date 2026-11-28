@@ -41,6 +41,7 @@ class Finding(BaseModel):
     resource_id: str
     title: str
     why: str
+    recommendation: str              # one plain sentence: what we saw, what to do, what it saves
     monthly_cost: float              # money lost per month if nothing is done
     evidence: dict[str, str]
     calculation: list[str]

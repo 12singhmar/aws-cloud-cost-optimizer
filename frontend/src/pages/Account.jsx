@@ -53,7 +53,7 @@ function Results({ report, onFix }) {
       <h2>Problems found</h2>
       {report.findings.length === 0 ? <p>No waste found.</p> : (
         <table>
-          <thead><tr><th>Problem</th><th>Region</th><th className="num">Per month</th><th /></tr></thead>
+          <thead><tr><th>Recommendation</th><th className="num">Saving per month</th><th /></tr></thead>
           <tbody>
             {report.findings.map((f) => (
               <FindingRows key={f.resource_id} f={f} open={open === f.resource_id}
@@ -105,8 +105,10 @@ function FindingRows({ f, open, onToggle, onFix }) {
   return (
     <>
       <tr>
-        <td><button className="link-like" onClick={onToggle}>{open ? '-' : '+'}</button> {f.title}<br /><span className="muted small">{f.rule}</span></td>
-        <td>{f.region}</td>
+        <td>
+          <button className="link-like" onClick={onToggle} aria-label="Show details">{open ? '-' : '+'}</button>{' '}
+          {f.recommendation}<br /><span className="muted small">{f.rule}</span>
+        </td>
         <td className="num">{money(f.monthly_cost)}</td>
         <td>
           {f.fix_action && onFix && <button className="delete" onClick={() => onFix(f)}>{f.fix_label}</button>}
@@ -115,7 +117,7 @@ function FindingRows({ f, open, onToggle, onFix }) {
       </tr>
       {open && (
         <tr className="details">
-          <td colSpan="4">
+          <td colSpan="3">
             <p>{f.why}</p>
             <ul>
               {Object.entries(f.evidence).map(([k, v]) => <li key={k}>{k}: {v}</li>)}
