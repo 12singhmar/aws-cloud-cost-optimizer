@@ -1,4 +1,4 @@
-"""Data classes. A scan is a list of everything we found in the account, in every region."""
+# Data classes for a scan and for the problems (findings) we find in it.
 
 from datetime import datetime
 from typing import Optional
@@ -17,7 +17,7 @@ class Resource(BaseModel):
 
 
 class Metrics(BaseModel):
-    """Hourly CPU of one server from CloudWatch, oldest hour first. None = no data."""
+    # Hourly CPU of one server from CloudWatch, oldest hour first. None = no data.
     cpu_avg: list[Optional[float]]
     cpu_max: list[Optional[float]]
 

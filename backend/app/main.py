@@ -1,17 +1,4 @@
-"""FastAPI backend. Run:  python -m uvicorn app.main:app
-
-No AWS account needed:
-  GET  /api/info                    regions with prices, saved scans
-  GET  /api/instance-types/{region} instance types with prices
-  POST /api/estimate                cost checker
-AWS account:
-  GET  /api/profiles                AWS CLI profiles on this computer
-  POST /api/connect                 choose a profile and test it
-  GET  /api/status                  are we connected?
-  POST /api/scan                    scan every region and save the result
-  GET  /api/report/{scan_id}        costs and waste for a saved scan
-  POST /api/fix                     clean up one flagged resource (after the user confirms)
-"""
+# API used by the frontend. Start it with: python -m uvicorn app.main:app
 
 import os
 import re
@@ -38,7 +25,7 @@ os.environ.setdefault("AWS_EC2_METADATA_DISABLED", "true")   # we run on a lapto
 connection = {"profile": os.environ.get("AWS_PROFILE")}
 busy = threading.Lock()                                       # one scan or fix at a time
 
-app = FastAPI(title="AWS Cost Cleaner")
+app = FastAPI(title="AWS Cloud Cost Optimizer")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                    allow_methods=["GET", "POST"], allow_headers=["*"])
 

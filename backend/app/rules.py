@@ -1,14 +1,6 @@
-"""Waste rules. Each rule looks at the scan and returns findings: things that cost money for nothing.
-
- 1. Unattached disk          a disk not connected to any server
- 2. Unused Elastic IP        a public IP not attached to anything
- 3. Stopped server           off, but its disks are still billed
- 4. Old snapshot             a backup whose original disk was deleted
- 5. Idle NAT gateway         sent no data in 7 days
- 6. Empty load balancer      no servers behind it
- 7. Idle server              CPU under 3% for 7 days
- 8. Oversized server         CPU never busy for 7 days, a smaller size would do
-"""
+# Waste rules: things in the account that cost money but are not being used.
+#  1. unattached disk     2. unused elastic IP     3. stopped server      4. old snapshot
+#  5. idle NAT gateway    6. empty load balancer   7. idle server         8. oversized server
 
 import math
 
@@ -24,14 +16,16 @@ KIND_NAMES = {"instance": "Server", "volume": "Disk", "elastic_ip": "IP address"
 SIZES = ["nano", "micro", "small", "medium", "large", "xlarge", "2xlarge", "4xlarge", "8xlarge"]
 
 
+# 95th percentile: 95% of the values are below this number
 def p95(values):
-    """95th percentile: the value that 95% of the numbers are below."""
     ordered = sorted(values)
     return ordered[max(0, math.ceil(0.95 * len(ordered)) - 1)]
 
 
 def days_ago(scan, when):
-    return (scan.scanned_at - when).days if when else None
+    if when is None:
+        return None
+    return (scan.scanned_at - when).days
 
 
 def one_size_smaller(itype, p):
@@ -45,7 +39,7 @@ def one_size_smaller(itype, p):
 def find_waste(scan):
     findings, notes = [], []
     by_id = {r.id: r for r in scan.resources}
-    eips = {r.info["public_ip"] for r in scan.resources if r.kind == "elastic_ip"}
+    eips = elastic_ip_addresses(scan)
 
     def add(rule, r, title, why, evidence, fix_action=None, fix_label="", fix_warning="", cost=None, calc=None,
             advice=""):
@@ -151,31 +145,40 @@ def find_waste(scan):
                         advice=f"never went above {p95(peaks):.0f}% CPU at its busiest in the last {len(peaks) // 24} "
                                f"days. Consider downsizing it from {i['type']} to {smaller}.")
 
-    findings.sort(key=lambda f: -f.monthly_cost)
+    findings.sort(key=lambda f: f.monthly_cost, reverse=True)
     return findings, notes
 
 
+# everything the account page shows for one scan
 def report(scan):
-    """Everything the account page shows for one scan."""
-    eips = {r.info["public_ip"] for r in scan.resources if r.kind == "elastic_ip"}
-    inventory, total = [], 0.0
+    eips = elastic_ip_addresses(scan)
+    inventory = []
+    total = 0.0
+    by_region = {}
     for r in scan.resources:
         cost, calc = monthly_cost(r, load_prices(r.region), eips)
+        cost = round(cost, 2)
         total += cost
+        by_region[r.region] = round(by_region.get(r.region, 0) + cost, 2)
         inventory.append({"kind": r.kind, "region": r.region, "id": r.id, "name": r.name,
-                          "state": r.state, "monthly_cost": round(cost, 2), "calculation": calc,
+                          "state": r.state, "monthly_cost": cost, "calculation": calc,
                           "detail": describe(r)})
-    inventory.sort(key=lambda x: -x["monthly_cost"])
+    inventory.sort(key=lambda x: x["monthly_cost"], reverse=True)
+
     findings, notes = find_waste(scan)
-    by_region = {}
-    for item in inventory:
-        by_region[item["region"]] = by_region.get(item["region"], 0) + item["monthly_cost"]
+    waste = 0.0
+    for f in findings:
+        waste += f.monthly_cost
+
+    # most expensive region first
+    regions_sorted = sorted(by_region.items(), key=lambda pair: pair[1], reverse=True)
+
     return {
         "scan": {"id": scan.id, "account": scan.account, "fake_aws": scan.fake_aws,
                  "scanned_at": scan.scanned_at, "regions": len(scan.regions), "errors": scan.errors},
         "monthly_total": round(total, 2),
-        "monthly_waste": round(sum(f.monthly_cost for f in findings), 2),
-        "by_region": {k: round(v, 2) for k, v in sorted(by_region.items(), key=lambda kv: -kv[1])},
+        "monthly_waste": round(waste, 2),
+        "by_region": dict(regions_sorted),
         "inventory": inventory,
         "findings": [f.model_dump() for f in findings],
         "notes": notes,
@@ -183,13 +186,29 @@ def report(scan):
     }
 
 
+def elastic_ip_addresses(scan):
+    addresses = set()
+    for r in scan.resources:
+        if r.kind == "elastic_ip":
+            addresses.add(r.info["public_ip"])
+    return addresses
+
+
+# one short line about a resource, for the "everything that costs money" table
 def describe(r):
     i = r.info
-    return {
-        "instance": lambda: f"{i['type']}, {r.state}",
-        "volume": lambda: f"{i['size_gb']} GB {i['type']}, {'attached' if i['attached_to'] else 'not attached'}",
-        "elastic_ip": lambda: f"{i['public_ip']}, {'in use' if i['attached_to'] else 'not used'}",
-        "snapshot": lambda: f"{i['size_gb']} GB backup",
-        "nat_gateway": lambda: f"{i['bytes_sent_7d'] / 1e9:.2f} GB sent in 7 days",
-        "load_balancer": lambda: f"{i['lb_type']}, {i['targets']} servers behind it",
-    }.get(r.kind, lambda: "")()
+    if r.kind == "instance":
+        return f"{i['type']}, {r.state}"
+    if r.kind == "volume":
+        status = "attached" if i["attached_to"] else "not attached"
+        return f"{i['size_gb']} GB {i['type']}, {status}"
+    if r.kind == "elastic_ip":
+        status = "in use" if i["attached_to"] else "not used"
+        return f"{i['public_ip']}, {status}"
+    if r.kind == "snapshot":
+        return f"{i['size_gb']} GB backup"
+    if r.kind == "nat_gateway":
+        return f"{i['bytes_sent_7d'] / 1e9:.2f} GB sent in 7 days"
+    if r.kind == "load_balancer":
+        return f"{i['lb_type']}, {i['targets']} servers behind it"
+    return ""

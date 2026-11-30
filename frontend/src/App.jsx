@@ -23,7 +23,7 @@ export default function App() {
   return (
     <>
       <header>
-        <span className="title">AWS Cost Cleaner</span>
+        <span className="title">AWS Cloud Cost Optimizer</span>
         <nav>
           <button className={page === 'account' ? 'active' : ''} onClick={() => setPage('account')}>My AWS account</button>
           <button className={page === 'checker' ? 'active' : ''} onClick={() => setPage('checker')}>Cost checker</button>

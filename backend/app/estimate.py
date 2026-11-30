@@ -1,7 +1,5 @@
-"""Cost checker: what will a setup cost per month, and how long will free credits last?
-
-Works without an AWS account: it only uses the saved AWS prices.
-"""
+# Cost checker: monthly cost of a planned setup and how many days free credits last.
+# Works without an AWS account.
 
 from pydantic import BaseModel, Field
 
@@ -30,7 +28,7 @@ class Setup(BaseModel):
 
 
 def price_setup(setup, p):
-    """Cost lines for a setup in the region of prices p. Returns (lines, total) or None if a price is missing."""
+    # Cost lines for a setup in the region of prices p. Returns (lines, total) or None if a price is missing.
     lines = []
     for s in setup.servers:
         hourly = p.instance_hourly(s.instance_type)

@@ -1,13 +1,12 @@
-"""Download real AWS prices from the public AWS Price List (no AWS account needed).
-
-AWS publishes every price as a big CSV file. The EC2 file for one region is
-about 200-300 MB, so we read it line by line and keep only the prices this
-project uses. The result is a small JSON file per region in data/prices/.
-
-Usage:
-    python scripts/fetch_prices.py --region ap-south-1
-    python scripts/fetch_prices.py --all        # the 17 regions every account has
-"""
+# Download real AWS prices from the public AWS Price List (no AWS account needed).
+#
+# AWS publishes every price as a big CSV file. The EC2 file for one region is
+# about 200-300 MB, so we read it line by line and keep only the prices this
+# project uses. The result is a small JSON file per region in data/prices/.
+#
+# Usage:
+# python scripts/fetch_prices.py --region ap-south-1
+# python scripts/fetch_prices.py --all        # the 17 regions every account has
 
 import argparse
 import csv
@@ -55,7 +54,7 @@ ELB_PRICES = {  # product family -> our name (the hourly charge of a load balanc
 
 
 def read_csv(url):
-    """Open an AWS price CSV and return (version, rows). Rows are read one at a time."""
+    # Open an AWS price CSV and return (version, rows). Rows are read one at a time.
     text = io.TextIOWrapper(urllib.request.urlopen(url, timeout=120), encoding="utf-8", newline="")
     version = ""
     for _ in range(5):                      # 5 lines of information before the header
@@ -66,7 +65,7 @@ def read_csv(url):
 
 
 def match(usage_type, names):
-    """'APS3-EBS:VolumeUsage.gp3' matches 'EBS:VolumeUsage.gp3' (the part after the region code)."""
+    # 'APS3-EBS:VolumeUsage.gp3' matches 'EBS:VolumeUsage.gp3' (the part after the region code).
     for end, key in names.items():
         if usage_type == end or usage_type.endswith("-" + end):
             return key

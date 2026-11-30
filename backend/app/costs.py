@@ -1,7 +1,5 @@
-"""How much does one resource cost per month? Returns (dollars, list of calculation lines).
-
-Prices are the region's real AWS prices. These are list prices before any free credits.
-"""
+# Monthly cost of one resource, using the real AWS price for its region.
+# Each function returns (dollars, list of calculation lines).
 
 from app.prices import HOURS_PER_MONTH
 
@@ -34,7 +32,7 @@ def disk_cost(size_gb, vtype, iops, throughput, p):
 
 
 def monthly_cost(r, p, eip_addresses=()):
-    """Cost of one resource. eip_addresses: Elastic IPs (counted on their own, not on the server)."""
+    # Cost of one resource. eip_addresses: Elastic IPs (counted on their own, not on the server).
     if p is None:
         return 0.0, [f"No prices saved for {r.region}"]
     try:

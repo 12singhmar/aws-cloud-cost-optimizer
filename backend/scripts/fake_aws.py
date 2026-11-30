@@ -1,15 +1,14 @@
-"""Test mode: run a FAKE AWS on this computer (moto) with some waste in it.
-
-Use this only when no real AWS account is available. The app shows "Test mode"
-on every page while it is connected to the fake AWS.
-
-1. In one terminal:   python scripts/fake_aws.py
-2. In another terminal start the backend pointed at it (Windows):
-     set AWS_ENDPOINT_URL=http://127.0.0.1:5000
-     set AWS_ACCESS_KEY_ID=test
-     set AWS_SECRET_ACCESS_KEY=test
-     python -m uvicorn app.main:app
-"""
+# Test mode: run a FAKE AWS on this computer (moto) with some waste in it.
+#
+# Use this only when no real AWS account is available. The app shows "Test mode"
+# on every page while it is connected to the fake AWS.
+#
+# 1. In one terminal:   python scripts/fake_aws.py
+# 2. In another terminal start the backend pointed at it (Windows):
+# set AWS_ENDPOINT_URL=http://127.0.0.1:5000
+# set AWS_ACCESS_KEY_ID=test
+# set AWS_SECRET_ACCESS_KEY=test
+# python -m uvicorn app.main:app
 
 import time
 

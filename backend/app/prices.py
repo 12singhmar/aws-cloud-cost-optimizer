@@ -1,4 +1,4 @@
-"""Real AWS prices, saved per region by scripts/fetch_prices.py."""
+# Real AWS prices, saved per region by scripts/fetch_prices.py
 
 import json
 from functools import lru_cache

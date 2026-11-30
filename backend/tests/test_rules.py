@@ -1,4 +1,4 @@
-"""Waste rules and cost formulas, on small hand-made scans."""
+# Waste rules and cost formulas, on small hand-made scans.
 
 import sys
 from datetime import datetime, timedelta, timezone

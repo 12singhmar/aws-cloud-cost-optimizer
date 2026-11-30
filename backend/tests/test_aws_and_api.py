@@ -1,4 +1,4 @@
-"""Scanner, clean-up and API, tested against a fake AWS (moto). No real account needed."""
+# Scanner, clean-up and API, tested against a fake AWS (moto). No real account needed.
 
 import re
 import sys
@@ -92,7 +92,7 @@ def test_cost_checker_and_bad_ids():
 
 
 def test_scanner_only_reads():
-    """aws.py must only use describe/get/list calls; changes live in fixes.py only."""
+    # aws.py must only use describe/get/list calls; changes live in fixes.py only.
     source = (APP / "aws.py").read_text()
     calls = set(re.findall(r"\b(?:ec2|cw|elb|s3)\.(\w+)\(", source))
     calls |= set(re.findall(r'get_paginator\("(\w+)"\)', source))

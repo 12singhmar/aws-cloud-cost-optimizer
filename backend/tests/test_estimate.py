@@ -1,4 +1,4 @@
-"""Cost checker."""
+# Cost checker.
 
 import sys
 from pathlib import Path

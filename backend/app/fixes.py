@@ -1,8 +1,5 @@
-"""Clean-up actions. These are the only calls in the project that change the AWS account.
-
-An action runs only when the user clicks it and confirms, and only for a resource
-that the latest scan flagged with exactly that action (checked in main.py).
-"""
+# Clean-up actions. This is the only file that changes anything in AWS.
+# main.py calls these only after the user confirms, and only for something the scan flagged.
 
 
 def run_fix(session, region, action, resource_id):
