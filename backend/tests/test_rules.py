@@ -109,8 +109,23 @@ def test_report_totals_add_up():
     assert r["monthly_waste"] == pytest.approx(r["monthly_total"], abs=0.02)   # all three are waste
 
 
-def test_every_finding_has_a_plain_recommendation_with_rupees():
+def test_every_finding_has_a_plain_recommendation():
     s = scan(disk("v-spare", gb=50), server("i-idle"), metrics={"i-idle": week_of_cpu(0.5, 2)})
     for f in find_waste(s)[0]:
         assert f.recommendation.startswith(("Disk v-spare in ap-south-1", "Server i-idle in ap-south-1"))
-        assert "Estimated saving: ₹" in f.recommendation and f"${f.monthly_cost:.2f}" in f.recommendation
+
+
+def test_gp2_disk_should_be_gp3_but_huge_ones_are_left_alone():
+    s = scan(disk("v-small", state="in-use", gb=100, vtype="gp2", attached="i-1"),
+             disk("v-big", state="in-use", gb=2000, vtype="gp2", attached="i-1"),
+             disk("v-new", state="in-use", gb=100, vtype="gp3", attached="i-1"))
+    f = find_waste(s)[0]
+    assert [(x.resource_id, x.rule) for x in f] == [("v-small", "Old disk type")]
+    expected = 100 * (P.get("ebs_gp2_gb_month") - P.get("ebs_gp3_gb_month"))
+    assert f[0].monthly_cost == round(expected, 2)
+
+
+def test_gp2_disk_of_a_stopped_server_is_not_counted_twice():
+    s = scan(server("i-1", state="stopped", volumes=["v-root"]),
+             disk("v-root", state="in-use", gb=20, vtype="gp2", attached="i-1"))
+    assert rules_found(s) == {("i-1", "Stopped server")}

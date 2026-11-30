@@ -116,8 +116,8 @@ def status():
 
 @app.post("/api/scan")
 def scan_now():
-    if not busy.acquire(blocking=False):
-        raise HTTPException(409, "Already busy, try again in a moment")
+    if not busy.acquire(timeout=120):     # waits if Bill Guard is scanning
+        raise HTTPException(409, "Still busy after 2 minutes, try again")
     try:
         result = aws.scan_account(session())
         save_scan(result)
@@ -154,8 +154,8 @@ def fix(req: FixRequest):
             match = f
     if match is None:
         raise HTTPException(400, "This resource was not flagged with that action in this scan")
-    if not busy.acquire(blocking=False):
-        raise HTTPException(409, "Already busy, try again in a moment")
+    if not busy.acquire(timeout=120):     # waits if Bill Guard is scanning
+        raise HTTPException(409, "Still busy after 2 minutes, try again")
     try:
         return {"message": run_fix(session(), match.region, req.action, req.resource_id)}
     except (BotoCoreError, ClientError) as e:

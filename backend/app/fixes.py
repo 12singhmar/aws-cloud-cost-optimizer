@@ -23,6 +23,12 @@ def run_fix(session, region, action, resource_id):
         ec2.delete_volume(VolumeId=resource_id)
         return f"Backed up as {snap['SnapshotId']}, then deleted disk {resource_id}."
 
+    if action == "to_gp3":
+        size = ec2.describe_volumes(VolumeIds=[resource_id])["Volumes"][0]["Size"]
+        throughput = 125 if size <= 170 else 250
+        ec2.modify_volume(VolumeId=resource_id, VolumeType="gp3", Iops=3000, Throughput=throughput)
+        return f"Changing disk {resource_id} to gp3. It keeps working while AWS does this."
+
     if action == "release_ip":
         ec2.release_address(AllocationId=resource_id)
         return f"Released IP {resource_id}."

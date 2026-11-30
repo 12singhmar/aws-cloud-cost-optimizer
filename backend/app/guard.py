@@ -11,8 +11,9 @@ from datetime import datetime, timezone
 
 from app import aws
 from app.rules import KIND_NAMES, report
+from app.settings import SETTINGS
 
-CHECK_EVERY_MINUTES = int(os.environ.get("GUARD_MINUTES", "10"))
+CHECK_EVERY_MINUTES = int(os.environ.get("GUARD_MINUTES", SETTINGS["guard_minutes"]))
 
 
 def compare(old_report, new_report):

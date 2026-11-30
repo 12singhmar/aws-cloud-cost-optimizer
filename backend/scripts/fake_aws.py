@@ -10,7 +10,9 @@
 # set AWS_SECRET_ACCESS_KEY=test
 # python -m uvicorn app.main:app
 
+import json
 import time
+from pathlib import Path
 
 import boto3
 from moto.server import ThreadedMotoServer
@@ -59,7 +61,16 @@ def fill():
     client("elbv2", "us-east-1").create_load_balancer(Name="test-app-lb", Subnets=subnets)
 
 
+def remove_old_fake_scans():
+    # every fake AWS start gives new IDs, so comparing with old fake scans would show nonsense
+    scans = Path(__file__).resolve().parents[1] / "data" / "scans"
+    for path in scans.glob("*.json"):
+        if json.loads(path.read_text()).get("fake_aws"):
+            path.unlink()
+
+
 if __name__ == "__main__":
+    remove_old_fake_scans()
     server = ThreadedMotoServer(port=5000)
     server.start()
     fill()

@@ -10,11 +10,12 @@ miss. This app checks all regions in one scan.
 
 - Scan every region of the account (read-only, using boto3)
 - Find waste: unattached disks, unused Elastic IPs, stopped servers, old snapshots,
-  idle NAT gateways, empty load balancers, idle servers, oversized servers
+  idle NAT gateways, empty load balancers, idle servers, oversized servers, old gp2 disks
 - Monthly cost of everything, from the official AWS price list, in rupees and dollars
 - A recommendation for each problem, e.g. *"IP address 13.234.10.5 in ap-south-1 is not attached
-  to anything. Release it. Estimated saving: ₹347 a month ($3.65)."*
-- Fix buttons (stop, release, delete). Disks are backed up first. Nothing happens without confirmation.
+  to anything. Release it."* with the saving per month next to it
+- Fix buttons (stop, release, delete, change to gp3). Disks are backed up before deleting.
+  Nothing happens without confirmation.
 - Changes since the last scan: what is new, what is gone, and how the monthly cost moved
 - Bill Guard: scans again every few minutes and warns (on the page and on Telegram) as soon as
   something new starts costing money. AWS budget alerts only come after the bill updates, which
@@ -69,9 +70,23 @@ cd backend
 python -m pytest
 ```
 
+## Settings
+
+`backend/settings.json` holds the numbers you may want to change without touching the code:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `usd_to_inr`, `usd_to_inr_date` | 95.0, November 2026 | Rupee rate used on the page |
+| `idle_cpu_percent` | 3 | A server is idle if 95% of hours are under this CPU |
+| `oversized_cpu_percent` | 35 | A server is too big if 95% of its busiest hours are under this CPU |
+| `days_of_cpu_data` | 7 | CPU data needed before the idle and oversized checks run |
+| `guard_minutes` | 10 | How often Bill Guard scans (`GUARD_MINUTES` overrides it) |
+
+Restart the backend after changing it.
+
 ## Notes
 
 - Prices: `python scripts/fetch_prices.py --all` downloads them for 17 regions.
-- The rupee rate is `USD_TO_INR` in `backend/app/prices.py`.
 - Idle and oversized checks need 7 days of CPU data.
 - NAT gateway data charges and load balancer usage charges are not included.
+- gp2 disks over 1 TB are left alone: at that size gp2 is faster than plain gp3.

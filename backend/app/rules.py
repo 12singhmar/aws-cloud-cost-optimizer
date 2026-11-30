@@ -1,16 +1,20 @@
 # Waste rules: things in the account that cost money but are not being used.
 #  1. unattached disk     2. unused elastic IP     3. stopped server      4. old snapshot
 #  5. idle NAT gateway    6. empty load balancer   7. idle server         8. oversized server
+#  9. old disk type (gp2 instead of gp3)
 
 import math
 
 from app.costs import disk_cost, monthly_cost
 from app.models import Finding
-from app.prices import HOURS_PER_MONTH, USD_TO_INR, load_prices
+from app.prices import HOURS_PER_MONTH, load_prices
+from app.settings import SETTINGS
 
-MIN_HOURS = 7 * 24          # the CPU rules need one full week of data
-IDLE_CPU = 3.0              # idle: 95% of hours under 3% CPU
-OVERSIZED_CPU = 35.0        # oversized: 95% of hourly peaks under 35% CPU
+# limits come from backend/settings.json
+MIN_HOURS = SETTINGS["days_of_cpu_data"] * 24      # the CPU rules need this much data
+IDLE_CPU = SETTINGS["idle_cpu_percent"]            # idle: 95% of hours under this CPU
+OVERSIZED_CPU = SETTINGS["oversized_cpu_percent"]  # oversized: 95% of hourly peaks under this
+GP2_MAX_GB = 1000      # above 1 TB gp2 is faster than plain gp3, so we leave those alone
 KIND_NAMES = {"instance": "Server", "volume": "Disk", "elastic_ip": "IP address", "snapshot": "Backup",
               "nat_gateway": "NAT gateway", "load_balancer": "Load balancer"}
 SIZES = ["nano", "micro", "small", "medium", "large", "xlarge", "2xlarge", "4xlarge", "8xlarge"]
@@ -39,16 +43,20 @@ def one_size_smaller(itype, p):
 def find_waste(scan):
     findings, notes = [], []
     by_id = {r.id: r for r in scan.resources}
+    # disks of stopped servers are already counted in the "stopped server" saving
+    stopped_disks = set()
+    for r in scan.resources:
+        if r.kind == "instance" and r.state == "stopped":
+            stopped_disks.update(r.info["volume_ids"])
     eips = elastic_ip_addresses(scan)
 
     def add(rule, r, title, why, evidence, fix_action=None, fix_label="", fix_warning="", cost=None, calc=None,
             advice=""):
         if cost is None:
             cost, calc = monthly_cost(r, load_prices(r.region), eips)
-        cost = round(cost, 2)          # same rounded number in the sentence and in the table
-        # one plain sentence: what we saw, what to do, what it saves
-        recommendation = (f"{KIND_NAMES[r.kind]} {r.name or r.id} in {r.region} {advice} "
-                          f"Estimated saving: ₹{cost * USD_TO_INR:,.0f} a month (${cost:.2f}).")
+        cost = round(cost, 2)
+        # one plain sentence: what we saw and what to do (the saving has its own column)
+        recommendation = f"{KIND_NAMES[r.kind]} {r.name or r.id} in {r.region} {advice}"
         findings.append(Finding(rule=rule, kind=r.kind, region=r.region, resource_id=r.id, title=title,
                                 why=why, recommendation=recommendation, monthly_cost=cost,
                                 evidence=evidence, calculation=calc,
@@ -63,6 +71,21 @@ def find_waste(scan):
                 "delete_volume", "Back up and delete",
                 "A snapshot is taken first, then the disk is deleted.",
                 advice=f"is not attached to any server ({i['size_gb']} GB). Back it up and delete it.")
+
+        elif (r.kind == "volume" and i["type"] == "gp2" and i["size_gb"] <= GP2_MAX_GB
+              and r.id not in stopped_disks):
+            # gp3 gives at least the same speed for less; bigger gp2 disks also get more throughput
+            p = load_prices(r.region)
+            throughput = 125 if i["size_gb"] <= 170 else 250
+            old, _ = disk_cost(i["size_gb"], "gp2", None, None, p)
+            new, _ = disk_cost(i["size_gb"], "gp3", 3000, throughput, p)
+            if old - new > 0:
+                add("Old disk type", r, f"Disk {r.name or r.id} uses gp2",
+                    "gp3 is the newer disk type: cheaper per GB and at least as fast.",
+                    {"Size": f"{i['size_gb']} GB gp2", "Change to": f"gp3, 3000 IOPS, {throughput} MB/s"},
+                    "to_gp3", "Change to gp3", "The disk keeps working while AWS changes it. No restart needed.",
+                    old - new, [f"gp2 ${old:.2f} - gp3 ${new:.2f} = ${old - new:.2f} a month"],
+                    advice="uses the older gp2 type. Change it to gp3, same speed for less.")
 
         elif r.kind == "elastic_ip" and not i["attached_to"]:
             add("Unused Elastic IP", r, f"Unused IP address {i['public_ip']}",

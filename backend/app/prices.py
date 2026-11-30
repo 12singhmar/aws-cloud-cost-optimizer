@@ -4,13 +4,15 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from app.settings import SETTINGS
+
 PRICE_DIR = Path(__file__).resolve().parents[1] / "data" / "prices"
 HOURS_PER_MONTH = 730    # AWS uses 730 hours for a month (365 x 24 / 12)
 
 # AWS bills in US dollars. We also show rupees using this rate.
 # Update it to the day's rate before a demo (for example from your bank or wise.com).
-USD_TO_INR = 95.0
-USD_TO_INR_DATE = "November 2026"
+USD_TO_INR = SETTINGS["usd_to_inr"]
+USD_TO_INR_DATE = SETTINGS["usd_to_inr_date"]
 
 
 class Prices:

@@ -38,7 +38,7 @@ export default function Checker({ regions }) {
   return (
     <>
       <h1>Cost checker</h1>
-      <p className="muted">What will a setup cost per month, and how long will your free credits last? Uses the official AWS price list. No AWS account needed.</p>
+      <p className="muted">Monthly cost of a setup from the AWS price list. No account needed.</p>
 
       <div className="checker">
         <div>

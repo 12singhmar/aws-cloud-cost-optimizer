@@ -37,23 +37,23 @@ function ConfirmFix({ finding, scanId, onCancel, onDone }) {
 
 function Results({ report, onFix }) {
   const [open, setOpen] = useState(null)
+  const [showAll, setShowAll] = useState(false)
 
   return (
     <>
-      {report.scan.fake_aws && <p className="notice">This scan was made in test mode (fake AWS), not on a real account.</p>}
-
-      <table className="summary">
-        <tbody>
-          <tr><td>Scanned</td><td>{new Date(report.scan.scanned_at).toLocaleString()}, {report.scan.regions} regions</td></tr>
-          <tr><td>Total cost per month</td><td>{money(report.monthly_total)}</td></tr>
-          <tr><td>Wasted per month</td><td className="red"><b>{money(report.monthly_waste)}</b> ({report.findings.length} problems)</td></tr>
-        </tbody>
-      </table>
+      <div className="stats">
+        <div><span>Cost per month</span><b>{money(report.monthly_total)}</b></div>
+        <div><span>Wasted per month</span><b className="red">{money(report.monthly_waste)}</b></div>
+        <div><span>Problems</span><b>{report.findings.length}</b></div>
+      </div>
+      <p className="muted small">
+        Scanned {new Date(report.scan.scanned_at).toLocaleString()}, {report.scan.regions} regions
+      </p>
 
       <h2>Problems found</h2>
       {report.findings.length === 0 ? <p>No waste found.</p> : (
         <table>
-          <thead><tr><th>Recommendation</th><th className="num">Saving per month</th><th /></tr></thead>
+          <thead><tr><th>What to do</th><th className="num">Saving per month</th><th /></tr></thead>
           <tbody>
             {report.findings.map((f) => (
               <FindingRows key={f.resource_id} f={f} open={open === f.resource_id}
@@ -64,38 +64,45 @@ function Results({ report, onFix }) {
       )}
       {report.notes.length > 0 && <ul className="muted small">{report.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
       {report.buckets_without_lifecycle.length > 0 && (
-        <p className="small">
-          Tip: these S3 buckets have no lifecycle rule, so old files never move to cheaper storage:{' '}
-          {report.buckets_without_lifecycle.join(', ')}.
-        </p>
+        <p className="small">S3 buckets with no lifecycle rule: {report.buckets_without_lifecycle.join(', ')}</p>
       )}
 
-      <h2>Cost by region</h2>
-      <table>
-        <tbody>
-          {Object.entries(report.by_region).map(([region, cost]) => (
-            <tr key={region}><td>{region}</td><td className="num">{money(cost)}</td></tr>
-          ))}
-        </tbody>
-      </table>
+      <p>
+        <button onClick={() => setShowAll(!showAll)}>
+          {showAll ? 'Hide resources' : `Show all resources (${report.inventory.length})`}
+        </button>
+      </p>
 
-      <h2>Everything that costs money</h2>
-      <div className="scroll">
-        <table>
-          <thead><tr><th>Region</th><th>Type</th><th>Name / ID</th><th>Details</th><th className="num">Per month</th></tr></thead>
-          <tbody>
-            {report.inventory.map((r) => (
-              <tr key={r.id}>
-                <td>{r.region}</td>
-                <td>{KIND_NAMES[r.kind]}</td>
-                <td className="id">{r.name || r.id}</td>
-                <td>{r.detail}</td>
-                <td className="num">{money(r.monthly_cost)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {showAll && (
+        <>
+          <h2>Cost by region</h2>
+          <table>
+            <tbody>
+              {Object.entries(report.by_region).map(([region, cost]) => (
+                <tr key={region}><td>{region}</td><td className="num">{money(cost)}</td></tr>
+              ))}
+            </tbody>
+          </table>
+
+          <h2>Everything that costs money</h2>
+          <div className="scroll">
+            <table>
+              <thead><tr><th>Region</th><th>Type</th><th>Name / ID</th><th>Details</th><th className="num">Per month</th></tr></thead>
+              <tbody>
+                {report.inventory.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.region}</td>
+                    <td>{KIND_NAMES[r.kind]}</td>
+                    <td className="id">{r.name || r.id}</td>
+                    <td>{r.detail}</td>
+                    <td className="num">{money(r.monthly_cost)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {report.scan.errors.length > 0 && <p className="error small">Could not read: {report.scan.errors.join('; ')}</p>}
     </>
   )
@@ -107,7 +114,7 @@ function FindingRows({ f, open, onToggle, onFix }) {
       <tr>
         <td>
           <button className="link-like" onClick={onToggle} aria-label="Show details">{open ? '-' : '+'}</button>{' '}
-          {f.recommendation}<br /><span className="muted small">{f.rule}</span>
+          {f.recommendation} <span className="tag">{f.rule}</span>
         </td>
         <td className="num">{money(f.monthly_cost)}</td>
         <td>
@@ -152,40 +159,39 @@ function Watch() {
 
   if (!guard) return null
   return (
-    <>
-      <h2>Watch for new costs</h2>
-      <p className="muted small">
-        Scans again every {guard.every_minutes} minute{guard.every_minutes === 1 ? '' : 's'} and warns you as soon as something new starts costing money.
-        AWS budget alerts only come after the bill updates, which can take hours.
-        {guard.telegram ? ' Alerts are also sent on Telegram.' : ' Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to also get them on Telegram.'}
-      </p>
-      <p>
-        <button onClick={toggle}>{guard.running ? 'Stop watching' : 'Start watching'}</button>{' '}
-        {guard.running && <span className="small">Watching. Last check: {guard.last_check ? new Date(guard.last_check).toLocaleTimeString() : 'starting...'}</span>}
-      </p>
+    <div className="box">
+      <div className="row">
+        <b>Watch for new costs</b>
+        <button className={guard.running ? '' : 'primary'} onClick={toggle}>{guard.running ? 'Stop watching' : 'Start watching'}</button>
+        <span className="muted small">
+          {guard.running
+            ? `Checking every ${guard.every_minutes} min. Last check: ${guard.last_check ? new Date(guard.last_check).toLocaleTimeString() : 'running...'}`
+            : 'Off'}
+          {' · '}Telegram {guard.telegram ? 'on' : 'off'}
+        </span>
+      </div>
       {error && <p className="error">{error}</p>}
       {guard.error && <p className="error small">Last check failed: {guard.error}</p>}
       {guard.alerts.length > 0 && (
         <table>
-          <thead><tr><th>Time</th><th>Alert</th><th>Telegram</th></tr></thead>
           <tbody>
             {guard.alerts.map((a) => (
               <tr key={a.time}>
-                <td className="small">{new Date(a.time).toLocaleTimeString()}</td>
+                <td className="small muted">{new Date(a.time).toLocaleTimeString()}</td>
                 <td style={{ whiteSpace: 'pre-line' }}>{a.text}</td>
-                <td className="small">{a.sent ? 'sent' : 'not sent'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-    </>
+    </div>
   )
 }
 
-// What changed since the scan before this one
+// What changed since the scan before this one: one line, the list on click
 function Changes({ scanId }) {
   const [changes, setChanges] = useState(null)
+  const [open, setOpen] = useState(false)
 
   useEffect(() => {
     api.changes(scanId).then(setChanges).catch(() => setChanges(null))
@@ -193,21 +199,21 @@ function Changes({ scanId }) {
 
   if (!changes || !changes.previous) return null
   if (changes.added.length === 0 && changes.removed.length === 0) {
-    return <p className="small muted">No changes since the scan on {new Date(changes.previous).toLocaleString()}.</p>
+    return <p className="small muted">No changes since the last scan.</p>
   }
-  const sign = changes.monthly_change >= 0 ? '+' : '-'
+  const up = changes.monthly_change > 0
   return (
-    <>
-      <h2>Changes since the last scan</h2>
-      <p className="small">
-        Compared with {new Date(changes.previous).toLocaleString()}. Monthly cost changed by{' '}
-        <b className={changes.monthly_change > 0 ? 'red' : 'green'}>{sign}{money(Math.abs(changes.monthly_change))}</b>.
-      </p>
-      <ul>
-        {changes.added.map((r) => <li key={r.id}>New: {KIND_NAMES[r.kind]} {r.name || r.id} in {r.region}, {money(r.monthly_cost)} a month</li>)}
-        {changes.removed.map((r) => <li key={r.id}>Gone: {KIND_NAMES[r.kind]} {r.name || r.id} in {r.region}</li>)}
-      </ul>
-    </>
+    <div className="small">
+      Since the last scan: {changes.added.length} new, {changes.removed.length} gone,{' '}
+      <b className={up ? 'red' : 'green'}>{up ? '+' : '-'}{money(Math.abs(changes.monthly_change))}</b> a month{' '}
+      <button className="link-like" onClick={() => setOpen(!open)}>{open ? 'hide' : 'show'}</button>
+      {open && (
+        <ul>
+          {changes.added.map((r) => <li key={r.id}>New: {KIND_NAMES[r.kind]} {r.name || r.id} ({r.region}), {money(r.monthly_cost)}</li>)}
+          {changes.removed.map((r) => <li key={r.id}>Gone: {KIND_NAMES[r.kind]} {r.name || r.id} ({r.region})</li>)}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -246,30 +252,24 @@ export default function Account({ status, scans, onConnect, onScanned }) {
   return (
     <>
       <h1>My AWS account</h1>
-      <p className="muted">
-        Scans every region of the account, lists everything that costs money, and finds things that are not
-        being used. The AWS console only shows one region at a time.
-      </p>
 
       {status?.connected ? (
-        <p>
-          <button onClick={scan} disabled={busy}>{busy ? 'Scanning all regions...' : 'Scan all regions'}</button>
+        <div className="row">
+          <button className="primary" onClick={scan} disabled={busy}>{busy ? 'Scanning all regions...' : 'Scan all regions'}</button>
           {scans.length > 1 && (
-            <> {' '}Saved scans:{' '}
-              <select value={scanId || ''} onChange={(e) => setScanId(e.target.value)}>
-                {scans.map((s) => <option key={s.id} value={s.id}>{new Date(s.scanned_at).toLocaleString()}</option>)}
-              </select>
-            </>
+            <select value={scanId || ''} onChange={(e) => setScanId(e.target.value)} aria-label="Saved scans">
+              {scans.map((s) => <option key={s.id} value={s.id}>{new Date(s.scanned_at).toLocaleString()}</option>)}
+            </select>
           )}
-        </p>
+        </div>
       ) : (
-        <p>Not connected. <button onClick={onConnect}>Connect AWS</button></p>
+        <p>Not connected. <button className="primary" onClick={onConnect}>Connect AWS</button></p>
       )}
 
       {error && <p className="error">{error}</p>}
       {message && <p className="ok">{message}</p>}
-      {!report && !busy && <p className="muted">No scan yet.</p>}
       {status?.connected && <Watch />}
+      {!report && !busy && <p className="muted">No scan yet.</p>}
       {report && <Changes scanId={report.scan.id} />}
       {report && <Results report={report} onFix={status?.connected ? setConfirming : null} />}
 

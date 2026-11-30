@@ -97,3 +97,11 @@ def test_scanner_only_reads():
     calls = set(re.findall(r"\b(?:ec2|cw|elb|s3)\.(\w+)\(", source))
     calls |= set(re.findall(r'get_paginator\("(\w+)"\)', source))
     assert calls and all(c.startswith(("describe_", "get_", "list_")) for c in calls), calls
+
+
+def test_gp2_disk_is_changed_to_gp3(fake_aws):
+    from app.fixes import run_fix
+    ec2 = fake_aws.client("ec2", region_name="ap-south-1")
+    vol = ec2.create_volume(AvailabilityZone="ap-south-1a", Size=100, VolumeType="gp2")["VolumeId"]
+    run_fix(aws.make_session(), "ap-south-1", "to_gp3", vol)
+    assert ec2.describe_volumes(VolumeIds=[vol])["Volumes"][0]["VolumeType"] == "gp3"

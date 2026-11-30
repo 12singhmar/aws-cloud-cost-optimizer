@@ -30,18 +30,18 @@ export default function App() {
         </nav>
         <span className="status">
           {status?.connected ? `Connected: ${status.account}` : 'Not connected'}
-          <button onClick={() => setShowConnect(true)}>{status?.connected ? 'Change' : 'Connect AWS'}</button>
+          <button className={status?.connected ? "" : "primary"} onClick={() => setShowConnect(true)}>{status?.connected ? 'Change' : 'Connect AWS'}</button>
         </span>
       </header>
 
       <main>
-        {info?.test_mode && <p className="notice">Test mode: connected to a fake AWS on this computer, not a real account.</p>}
+        {info?.test_mode && <p className="notice">Test mode: fake AWS on this computer, not a real account.</p>}
         {error && <p className="error">{error}</p>}
         {info && page === 'account' && (
           <Account status={status} scans={info.scans} onConnect={() => setShowConnect(true)} onScanned={loadInfo} />
         )}
         {info && page === 'checker' && <Checker regions={info.regions} />}
-        {info && <p className="muted small">Rupee amounts use $1 = ₹{info.usd_to_inr} ({info.usd_to_inr_date}). AWS itself bills in dollars.</p>}
+        {info && <p className="muted small">$1 = ₹{info.usd_to_inr} ({info.usd_to_inr_date})</p>}
       </main>
 
       {showConnect && <ConnectDialog onClose={() => setShowConnect(false)} onConnected={setStatus} />}
