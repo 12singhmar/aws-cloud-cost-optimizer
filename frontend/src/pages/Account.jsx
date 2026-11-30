@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, KIND_NAMES, money } from '../api.js'
 
 // Asks "are you sure?" before changing anything in the AWS account
@@ -141,17 +141,30 @@ function FindingRows({ f, open, onToggle, onFix }) {
 function Watch() {
   const [guard, setGuard] = useState(null)
   const [error, setError] = useState(null)
+  const lastAlert = useRef(null)
+
+  // show a browser pop-up for alerts we have not seen yet
+  function update(g) {
+    const newest = g.alerts[0]?.time
+    if (newest && lastAlert.current !== null && newest !== lastAlert.current
+        && 'Notification' in window && Notification.permission === 'granted') {
+      new Notification('New AWS cost', { body: g.alerts[0].text })
+    }
+    lastAlert.current = newest || ''
+    setGuard(g)
+  }
 
   useEffect(() => {
-    api.guard().then(setGuard).catch((e) => setError(e.message))
-    const timer = setInterval(() => api.guard().then(setGuard).catch(() => {}), 15000)
+    api.guard().then(update).catch((e) => setError(e.message))
+    const timer = setInterval(() => api.guard().then(update).catch(() => {}), 15000)
     return () => clearInterval(timer)
   }, [])
 
   async function toggle() {
     setError(null)
     try {
-      setGuard(guard.running ? await api.guardStop() : await api.guardStart())
+      if (!guard.running && 'Notification' in window) Notification.requestPermission()
+      update(guard.running ? await api.guardStop() : await api.guardStart())
     } catch (e) {
       setError(e.message)
     }
@@ -167,7 +180,6 @@ function Watch() {
           {guard.running
             ? `Checking every ${guard.every_minutes} min. Last check: ${guard.last_check ? new Date(guard.last_check).toLocaleTimeString() : 'running...'}`
             : 'Off'}
-          {' · '}Telegram {guard.telegram ? 'on' : 'off'}
         </span>
       </div>
       {error && <p className="error">{error}</p>}

@@ -2,11 +2,8 @@
 # something new starts costing money. AWS Budgets only warns after the bill updates,
 # which can be hours later; we see the resource itself and already know its price.
 
-import json
 import os
 import threading
-import urllib.parse
-import urllib.request
 from datetime import datetime, timezone
 
 from app import aws
@@ -52,21 +49,6 @@ def alert_text(changes, usd_to_inr):
     return "\n".join(lines)
 
 
-def send_telegram(text):
-    # needs TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID; without them we only show alerts on the page
-    token = os.environ.get("TELEGRAM_BOT_TOKEN")
-    chat_id = os.environ.get("TELEGRAM_CHAT_ID")
-    if not token or not chat_id:
-        return False
-    data = urllib.parse.urlencode({"chat_id": chat_id, "text": text}).encode()
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
-    try:
-        with urllib.request.urlopen(url, data=data, timeout=10) as resp:
-            return json.loads(resp.read()).get("ok", False)
-    except OSError:
-        return False
-
-
 class Guard:
     def __init__(self):
         self.running = False
@@ -87,8 +69,7 @@ class Guard:
             text = alert_text(changes, usd_to_inr)
             if text:
                 save_scan(scan)
-                sent = send_telegram(text)
-                self.alerts.insert(0, {"time": self.last_check.isoformat(), "text": text, "sent": sent})
+                self.alerts.insert(0, {"time": self.last_check.isoformat(), "text": text})
         self.last_report = new_report
 
     def start(self, get_session, save_scan, usd_to_inr, lock):
@@ -122,5 +103,4 @@ class Guard:
     def status(self):
         return {"running": self.running, "every_minutes": CHECK_EVERY_MINUTES,
                 "last_check": self.last_check.isoformat() if self.last_check else None,
-                "telegram": bool(os.environ.get("TELEGRAM_BOT_TOKEN") and os.environ.get("TELEGRAM_CHAT_ID")),
                 "alerts": self.alerts[:20], "error": self.error}

@@ -35,16 +35,9 @@ def test_alert_text_shows_rupees_and_skips_free_things():
     assert text == "New NAT gateway test-nat in ap-south-1: Rs 3800 a month ($40.00)"
 
 
-def test_no_telegram_without_settings(monkeypatch):
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
-    monkeypatch.delenv("TELEGRAM_CHAT_ID", raising=False)
-    assert guard.send_telegram("hello") is False
-
-
 def test_guard_alerts_when_something_new_appears(monkeypatch):
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "test")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "test")
-    monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.setattr(aws, "enabled_regions", lambda session: ["ap-south-1"])   # one region keeps it fast
     saved = []
 
@@ -59,4 +52,4 @@ def test_guard_alerts_when_something_new_appears(monkeypatch):
 
     assert len(g.alerts) == 1 and len(saved) == 1
     assert g.alerts[0]["text"].startswith("New Disk")
-    assert "ap-south-1" in g.alerts[0]["text"] and g.alerts[0]["sent"] is False
+    assert "ap-south-1" in g.alerts[0]["text"]

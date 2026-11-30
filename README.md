@@ -17,7 +17,7 @@ miss. This app checks all regions in one scan.
 - Fix buttons (stop, release, delete, change to gp3). Disks are backed up before deleting.
   Nothing happens without confirmation.
 - Changes since the last scan: what is new, what is gone, and how the monthly cost moved
-- Bill Guard: scans again every few minutes and warns (on the page and on Telegram) as soon as
+- Bill Guard: scans again every few minutes and warns (on the page and with a browser pop-up) as soon as
   something new starts costing money. AWS budget alerts only come after the bill updates, which
   can take hours; we see the resource itself and already know its price.
 - Cost checker: what a setup will cost per month and how long free credits last (no AWS account needed)
@@ -42,21 +42,6 @@ Open http://localhost:5173
 
 1. Install AWS CLI v2 and sign in: `aws login --profile ccx`
 2. In the app click **Connect AWS** and choose the profile.
-
-## Telegram alerts (optional)
-
-1. In Telegram, message @BotFather, send `/newbot` and copy the token it gives you.
-2. Send any message to your new bot, then open
-   `https://api.telegram.org/bot<token>/getUpdates` and copy `chat.id`.
-3. Set them before starting the backend (never put them in the code):
-
-```
-$env:TELEGRAM_BOT_TOKEN = "..."
-$env:TELEGRAM_CHAT_ID = "..."
-$env:GUARD_MINUTES = "10"     # how often Bill Guard scans
-```
-
-Without these, alerts are only shown on the page.
 
 ## Test mode
 
