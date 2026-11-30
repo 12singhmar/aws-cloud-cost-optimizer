@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from app import aws
 from app.estimate import Setup, check
 from app.fixes import run_fix
+from app.guard import Guard, compare
 from app.models import Scan
 from app.prices import USD_TO_INR, USD_TO_INR_DATE, available_regions, load_prices
 from app.rules import find_waste, report
@@ -24,6 +25,7 @@ SAFE_ID = re.compile(r"^[A-Za-z0-9_-]{1,60}$")
 os.environ.setdefault("AWS_EC2_METADATA_DISABLED", "true")   # we run on a laptop, not on EC2
 connection = {"profile": os.environ.get("AWS_PROFILE")}
 busy = threading.Lock()                                       # one scan or fix at a time
+guard = Guard()
 
 app = FastAPI(title="AWS Cloud Cost Optimizer")
 app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
@@ -41,11 +43,21 @@ def load_scan(scan_id):
     return Scan.model_validate_json(path.read_text())
 
 
+def save_scan(scan):
+    SCAN_DIR.mkdir(parents=True, exist_ok=True)
+    (SCAN_DIR / f"{scan.id}.json").write_text(scan.model_dump_json(indent=1))
+
+
 def saved_scans():
-    scans = [Scan.model_validate_json(p.read_text()) for p in SCAN_DIR.glob("*.json")]
+    scans = []
+    for path in SCAN_DIR.glob("*.json"):
+        scans.append(Scan.model_validate_json(path.read_text()))
     scans.sort(key=lambda s: s.scanned_at, reverse=True)
-    return [{"id": s.id, "account": s.account, "scanned_at": s.scanned_at, "fake_aws": s.fake_aws,
-             "resources": len(s.resources)} for s in scans]
+    result = []
+    for s in scans:
+        result.append({"id": s.id, "account": s.account, "scanned_at": s.scanned_at,
+                       "fake_aws": s.fake_aws, "resources": len(s.resources)})
+    return result
 
 
 # ---------------------------------------------------------------- no account needed
@@ -61,8 +73,11 @@ def instance_types(region):
     p = load_prices(region)
     if p is None:
         raise HTTPException(404, "No prices for this region")
-    return sorted(({"type": t, "vcpu": v["vcpu"], "memory_gib": v["memory_gib"], "hourly": v["usd_per_hour"]}
-                   for t, v in p.instances.items()), key=lambda x: x["hourly"])
+    types = []
+    for name, v in p.instances.items():
+        types.append({"type": name, "vcpu": v["vcpu"], "memory_gib": v["memory_gib"], "hourly": v["usd_per_hour"]})
+    types.sort(key=lambda x: x["hourly"])
+    return types
 
 
 @app.post("/api/estimate")
@@ -105,8 +120,7 @@ def scan_now():
         raise HTTPException(409, "Already busy, try again in a moment")
     try:
         result = aws.scan_account(session())
-        SCAN_DIR.mkdir(parents=True, exist_ok=True)
-        (SCAN_DIR / f"{result.id}.json").write_text(result.model_dump_json(indent=1))
+        save_scan(result)
         return {"id": result.id}
     except (BotoCoreError, ClientError) as e:
         raise HTTPException(502, f"AWS error: {e}")
@@ -134,7 +148,10 @@ class FixRequest(BaseModel):
 def fix(req: FixRequest):
     # only fix what the scan actually flagged, with the action it suggested
     findings, _ = find_waste(load_scan(req.scan_id))
-    match = next((f for f in findings if f.resource_id == req.resource_id and f.fix_action == req.action), None)
+    match = None
+    for f in findings:
+        if f.resource_id == req.resource_id and f.fix_action == req.action:
+            match = f
     if match is None:
         raise HTTPException(400, "This resource was not flagged with that action in this scan")
     if not busy.acquire(blocking=False):
@@ -145,3 +162,38 @@ def fix(req: FixRequest):
         raise HTTPException(502, f"AWS error: {e}")
     finally:
         busy.release()
+
+
+# ---------------------------------------------------------------- bill guard
+
+@app.get("/api/guard")
+def guard_status():
+    return guard.status()
+
+
+@app.post("/api/guard/start")
+def guard_start():
+    guard.start(session, save_scan, USD_TO_INR, busy)
+    return guard.status()
+
+
+@app.post("/api/guard/stop")
+def guard_stop():
+    guard.stop()
+    return guard.status()
+
+
+@app.get("/api/changes/{scan_id}")
+def changes(scan_id: str):
+    # compare a scan with the scan made just before it
+    current = load_scan(scan_id)
+    older = []
+    for s in saved_scans():
+        if s["scanned_at"] < current.scanned_at:
+            older.append(s)
+    if not older:
+        return {"previous": None, "added": [], "removed": [], "monthly_change": 0}
+    previous = load_scan(older[0]["id"])
+    result = compare(report(previous), report(current))
+    result["previous"] = previous.scanned_at
+    return result

@@ -21,6 +21,10 @@ export const api = {
   scan: () => post('/scan'),
   report: (scanId) => call(`/report/${scanId}`),
   fix: (scanId, resourceId, action) => post('/fix', { scan_id: scanId, resource_id: resourceId, action }),
+  changes: (scanId) => call(`/changes/${scanId}`),
+  guard: () => call('/guard'),
+  guardStart: () => post('/guard/start'),
+  guardStop: () => post('/guard/stop'),
 }
 
 // AWS prices are in dollars. The backend sends the dollar-to-rupee rate; we show both.

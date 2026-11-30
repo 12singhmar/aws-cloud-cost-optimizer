@@ -26,3 +26,4 @@ Thumbs.db
 *.log
 # Local tool settings
 .claude/
+backend/data/scans/

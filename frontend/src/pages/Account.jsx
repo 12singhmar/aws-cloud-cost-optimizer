@@ -130,6 +130,87 @@ function FindingRows({ f, open, onToggle, onFix }) {
   )
 }
 
+// Bill Guard: scans again every few minutes and warns when something new starts costing money
+function Watch() {
+  const [guard, setGuard] = useState(null)
+  const [error, setError] = useState(null)
+
+  useEffect(() => {
+    api.guard().then(setGuard).catch((e) => setError(e.message))
+    const timer = setInterval(() => api.guard().then(setGuard).catch(() => {}), 15000)
+    return () => clearInterval(timer)
+  }, [])
+
+  async function toggle() {
+    setError(null)
+    try {
+      setGuard(guard.running ? await api.guardStop() : await api.guardStart())
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  if (!guard) return null
+  return (
+    <>
+      <h2>Watch for new costs</h2>
+      <p className="muted small">
+        Scans again every {guard.every_minutes} minute{guard.every_minutes === 1 ? '' : 's'} and warns you as soon as something new starts costing money.
+        AWS budget alerts only come after the bill updates, which can take hours.
+        {guard.telegram ? ' Alerts are also sent on Telegram.' : ' Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to also get them on Telegram.'}
+      </p>
+      <p>
+        <button onClick={toggle}>{guard.running ? 'Stop watching' : 'Start watching'}</button>{' '}
+        {guard.running && <span className="small">Watching. Last check: {guard.last_check ? new Date(guard.last_check).toLocaleTimeString() : 'starting...'}</span>}
+      </p>
+      {error && <p className="error">{error}</p>}
+      {guard.error && <p className="error small">Last check failed: {guard.error}</p>}
+      {guard.alerts.length > 0 && (
+        <table>
+          <thead><tr><th>Time</th><th>Alert</th><th>Telegram</th></tr></thead>
+          <tbody>
+            {guard.alerts.map((a) => (
+              <tr key={a.time}>
+                <td className="small">{new Date(a.time).toLocaleTimeString()}</td>
+                <td style={{ whiteSpace: 'pre-line' }}>{a.text}</td>
+                <td className="small">{a.sent ? 'sent' : 'not sent'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </>
+  )
+}
+
+// What changed since the scan before this one
+function Changes({ scanId }) {
+  const [changes, setChanges] = useState(null)
+
+  useEffect(() => {
+    api.changes(scanId).then(setChanges).catch(() => setChanges(null))
+  }, [scanId])
+
+  if (!changes || !changes.previous) return null
+  if (changes.added.length === 0 && changes.removed.length === 0) {
+    return <p className="small muted">No changes since the scan on {new Date(changes.previous).toLocaleString()}.</p>
+  }
+  const sign = changes.monthly_change >= 0 ? '+' : '-'
+  return (
+    <>
+      <h2>Changes since the last scan</h2>
+      <p className="small">
+        Compared with {new Date(changes.previous).toLocaleString()}. Monthly cost changed by{' '}
+        <b className={changes.monthly_change > 0 ? 'red' : 'green'}>{sign}{money(Math.abs(changes.monthly_change))}</b>.
+      </p>
+      <ul>
+        {changes.added.map((r) => <li key={r.id}>New: {KIND_NAMES[r.kind]} {r.name || r.id} in {r.region}, {money(r.monthly_cost)} a month</li>)}
+        {changes.removed.map((r) => <li key={r.id}>Gone: {KIND_NAMES[r.kind]} {r.name || r.id} in {r.region}</li>)}
+      </ul>
+    </>
+  )
+}
+
 export default function Account({ status, scans, onConnect, onScanned }) {
   const [scanId, setScanId] = useState(scans[0]?.id)
   const [report, setReport] = useState(null)
@@ -188,6 +269,8 @@ export default function Account({ status, scans, onConnect, onScanned }) {
       {error && <p className="error">{error}</p>}
       {message && <p className="ok">{message}</p>}
       {!report && !busy && <p className="muted">No scan yet.</p>}
+      {status?.connected && <Watch />}
+      {report && <Changes scanId={report.scan.id} />}
       {report && <Results report={report} onFix={status?.connected ? setConfirming : null} />}
 
       {confirming && <ConfirmFix finding={confirming} scanId={scanId} onCancel={() => setConfirming(null)} onDone={fixed} />}
